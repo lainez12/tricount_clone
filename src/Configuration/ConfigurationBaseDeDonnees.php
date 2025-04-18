@@ -5,11 +5,11 @@ namespace App\VeryBadSplit\Configuration;
 class ConfigurationBaseDeDonnees {
 
     static private array $configurationBaseDeDonnees = array(
-        'nomHote' => 'A complèter',
-        'nomBaseDeDonnees' => 'A complèter',
-        'port' => 'A complèter',
-        'login' => 'A complèter',
-        'motDePasse' => 'A complèter'
+        'nomHote' => 'mysql',
+        'nomBaseDeDonnees' => 'very_bad_split',
+        'port' => '3306',
+        'login' => 'user',
+        'motDePasse' => 'password'
     );
 
     static public function getLogin() : string {
