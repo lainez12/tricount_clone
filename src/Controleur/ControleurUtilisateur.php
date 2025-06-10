@@ -2,312 +2,219 @@
 
 namespace App\VeryBadSplit\Controleur;
 
-use App\VeryBadSplit\Lib\ConnexionUtilisateur;
+use App\VeryBadSplit\Lib\ConnexionUtilisateurInterface;
+use App\VeryBadSplit\Lib\ContexteRedirection;
 use App\VeryBadSplit\Lib\MessageFlash;
-use App\VeryBadSplit\Lib\MotDePasse;
-use App\VeryBadSplit\Modele\DataObject\Depense;
-use App\VeryBadSplit\Modele\DataObject\Evenement;
-use App\VeryBadSplit\Modele\DataObject\Utilisateur;
 use App\VeryBadSplit\Modele\HTTP\Cookie;
-use App\VeryBadSplit\Modele\Repository\DepenseRepository;
-use App\VeryBadSplit\Modele\Repository\EvenementRepository;
-use App\VeryBadSplit\Modele\Repository\UtilisateurRepository;
+use App\VeryBadSplit\Service\ServiceUtilisateurInterface;
+use App\VeryBadSplit\Modele\Repository\Exception\RepositoryException;
+use App\VeryBadSplit\Service\Exception\ServiceException;
+use Exception;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGenerator;
+use Twig\Environment;
 
 class ControleurUtilisateur extends ControleurGenerique
 {
-    public static function afficherDetail(): void
+    public function __construct(
+        Environment $twig,
+        #[Autowire('@url_generator')] UrlGenerator $urlGenerator,
+        private ServiceUtilisateurInterface $serviceUtilisateur,
+        #[Autowire('@connexion_utilisateur')] ConnexionUtilisateurInterface $connexionUtilisateur,
+        #[Autowire('@connexionJWT')] private ConnexionUtilisateurInterface $connexionUtilisateurJWT)
     {
-        if(!ConnexionUtilisateur::estConnecte()) {
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-        $utilisateur = (new UtilisateurRepository())->recuperer(ConnexionUtilisateur::getLoginUtilisateurConnecte());
-        self::afficherVue('vueGenerale.php', [
-            "utilisateur" => $utilisateur,
-            "pagetitle" => "Détails du compte",
-            "cheminVueBody" => "utilisateur/detail.php"
-        ]);
+        parent::__construct($twig, $urlGenerator, $connexionUtilisateur);
     }
 
-    public static function afficherFormulaireCreation(): void
+    #[Route(path: '/inscription', name: 'afficherFormulaireCreation', methods: ['GET'])]
+    public function afficherFormulaireCreation(): Response
     {
-        if(ConnexionUtilisateur::estConnecte()) {
-            self::redirection("evenement", "afficherListeMesEvenements");
-        }
-        self::afficherVue('vueGenerale.php', [
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+
+        return $this->afficherTwig('utilisateur/formulaireCreation.html.twig', [
             "pagetitle" => "Création d'un utilisateur",
-            "cheminVueBody" => "utilisateur/formulaireCreation.php"
         ]);
     }
 
-    public static function creerDepuisFormulaire(): void
+    #[Route(path: '/inscription', name: 'creerDepuisFormulaire', methods: ['POST'])]
+    public function creerDepuisFormulaire(): RedirectResponse|Response
     {
-        if(ConnexionUtilisateur::estConnecte()) {
-            self::redirection("evenement", "afficherListeMesEvenements");
-        }
-        if (self::issetAndNotNull(["login", "prenom", "nom", "mdp", "mdp2", "email"])) {
-            if ($_REQUEST["mdp"] !== $_REQUEST["mdp2"]) {
-                MessageFlash::ajouter("warning", "Mots de passe distincts.");
-                self::redirection("utilisateur", "afficherFormulaireCreation");
-            }
-            if (!filter_var($_REQUEST["email"], FILTER_VALIDATE_EMAIL)) {
-                MessageFlash::ajouter("warning", "Email non valide");
-                self::redirection("utilisateur", "afficherFormulaireCreation");
-            }
+        ContexteRedirection::setRoute("creerDepuisFormulaire");
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->verifierInputsFormulaire(["login", "prenom", "nom", "mdp", "mdp2", "email"], "afficherFormulaireCreation");
 
-            $utilisateurRepository = new UtilisateurRepository();
-
-            $checkUtilisateur = $utilisateurRepository->recuperer($_REQUEST["login"]);
-            if($checkUtilisateur) {
-                MessageFlash::ajouter("warning", "Le login est déjà pris.");
-                self::redirection("utilisateur", "afficherFormulaireCreation");
-            }
-
-            $utilisateur = new Utilisateur(
-                login: $_REQUEST["login"],
-                nom: $_REQUEST["nom"],
-                prenom: $_REQUEST["prenom"],
-                email: $_REQUEST["email"],
-                mdpHache: MotDePasse::hacher($_REQUEST["mdp"]),
-                mdp: $_REQUEST["mdp"]
-            );
-
-            $evenementRepository = new EvenementRepository();
-            $idEvenement = $evenementRepository->getNextId();
-
-            $depenseRepository = new DepenseRepository();
-            $idDepense = $depenseRepository->getNextId();
-
-            $object = new Depense(
-                id: $idDepense,
-                titre: "Exemple de dépense",
-                date: new \DateTime(),
-                montant: 50,
-                payeur: $utilisateur,
-                evenement: new Evenement(
-                    id: $idEvenement,
-                    codeSecret: hash("sha256", $_REQUEST["login"].$idEvenement),
-                    titre: "Evenement d'exemple",
-                    date: new \DateTime(),
-                    proprietaire: $utilisateur,
-                    membres: [$utilisateur]
-                ),
-                participants: [$utilisateur]
-            );
-
-            if ($depenseRepository->ajouter($object)) {
-                Cookie::enregistrer("login", $_REQUEST["login"]);
-                Cookie::enregistrer("mdp", $_REQUEST["mdp"]);
-                MessageFlash::ajouter("success", "L'utilisateur a bien été créé !");
-                self::redirection("utilisateur", "afficherFormulaireConnexion");
-            }
-            else {
-                MessageFlash::ajouter("warning", "Une erreur est survenue lors de la création de l'utilisateur.");
-                self::redirection("utilisateur", "afficherFormulaireCreation");
-            }
-        } else {
-            MessageFlash::ajouter("danger", "Login, nom, prenom, email ou mot de passe manquant.");
-            self::redirection("utilisateur", "afficherFormulaireCreation");
-        }
+        $this->serviceUtilisateur->verificationInscriptionUtilisateur(
+            nom: $_REQUEST["nom"],
+            prenom: $_REQUEST["prenom"],
+            login: $_REQUEST["login"],
+            mdp: $_REQUEST["mdp"],
+            mdp2: $_REQUEST["mdp2"],
+            email: $_REQUEST["email"]
+        );
+        MessageFlash::ajouter("success", "L'utilisateur a bien été créé !");
+        return $this->redirection("afficherFormulaireVerificationCode",["login" => $_REQUEST["login"]]);
     }
 
-    public static function afficherFormulaireMiseAJour(): void
+    #[Route(path: '/utilisateur/profil', name: 'afficherDetail', methods: ['GET'])]
+    public function afficherDetail(): Response
     {
-        if(!ConnexionUtilisateur::estConnecte()) {
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-        $login = ConnexionUtilisateur::getLoginUtilisateurConnecte();
-        $repository = new UtilisateurRepository();
-        $utilisateur = $repository->recuperer($login);
-        self::afficherVue('vueGenerale.php', [
+        $this->verifierConnexion("afficherFormulaireConnexion");
+
+        $id = $this->connexionUtilisateur->getIdUtilisateurConnecte();
+        $utilisateur = $this->serviceUtilisateur->recupererParId($id);
+
+        return $this->afficherTwig('utilisateur/update.html.twig', [
             "pagetitle" => "Mise à jour du profil",
-            "cheminVueBody" => "utilisateur/formulaireMiseAJour.php",
             "utilisateur" => $utilisateur,
         ]);
     }
 
-    public static function mettreAJour(): void
+    #[Route(path: '/utilisateur/mettreAJour', name: 'mettreAJour', methods: ['POST'])]
+    public function mettreAJour(): Response
     {
-        $x = ConnexionUtilisateur::tel();
-        if(!ConnexionUtilisateur::estConnecte()) {
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-        if (ControleurUtilisateur::issetAndNotNull(["login", "prenom", "nom", "mdpActuel", "email"])) {
-            $login = $_REQUEST['login'];
-            $repository = new UtilisateurRepository();
+        ContexteRedirection::setRoute("afficherDetail");
+        $this->verifierConnexion("afficherFormulaireConnexion");
+        $this->verifierInputsFormulaire(["mdpActuel", "email", "prenom", "nom"], "afficherDetail");
 
-            $utilisateur = $repository->recuperer($login);
+        $idUtilisateurConnecte = $this->connexionUtilisateur->getIdUtilisateurConnecte();
 
-            if(!$utilisateur) {
-                MessageFlash::ajouter("danger", "L'utilisateur n'existe pas");
-                self::redirection("utilisateur", "afficherFormulaireMiseAJour");
-            }
+        $this->serviceUtilisateur->mettreAJourProfilUtilisateur(
+            idUtilisateur: $idUtilisateurConnecte,
+            mdpActuel: $_REQUEST['mdpActuel'],
+            nouvelEmail: $_REQUEST['email'],
+            nouveauPrenom: $_REQUEST['prenom'],
+            nouveauNom: $_REQUEST['nom'],
+            nouveauMdp: $_REQUEST['mdp'] ?? null,
+            nouveauMdp2: $_REQUEST['mdp2'] ?? null
+        );
 
-            if (!filter_var($_REQUEST["email"], FILTER_VALIDATE_EMAIL)) {
-                MessageFlash::ajouter("warning", "Email non valide");
-                self::redirection("utilisateur", "afficherFormulaireMiseAJour");
-            }
-
-            if(self::issetAndNotNull(["mdp"]) || self::issetAndNotNull(["mdp2"])) {
-                if(!self::issetAndNotNull(["mdp", "mdp2"])) {
-                    MessageFlash::ajouter("warning", "Pour modifier votre mot de passe, vous devez saisir les 2 champs correspondants.");
-                    self::redirection("utilisateur", "afficherFormulaireMiseAJour");
-                }
-                else if ($_REQUEST["mdp"] !== $_REQUEST["mdp2"]) {
-                    MessageFlash::ajouter("warning", "Mots de passe distincts.");
-                    self::redirection("utilisateur", "afficherFormulaireMiseAJour");
-                }
-            }
-
-            $utilisateur->setNom($_REQUEST["nom"]);
-            $utilisateur->setPrenom($_REQUEST["prenom"]);
-            $utilisateur->setEmail($_REQUEST["email"]);
-
-            if(self::issetAndNotNull(["mdp", "mdp2"])) {
-                $utilisateur->setMdpHache(MotDePasse::hacher($_REQUEST["mdp"]));
-                $utilisateur->setMdp($_REQUEST["mdp"]);
-                Cookie::enregistrer("mdp", $_REQUEST["mdp"]);
-            }
-
-            $repository->mettreAJour($utilisateur);
-
-            $evenementRepository = new EvenementRepository();
-            foreach ($evenementRepository->recupererEvenementsUtilisateur($login) as $evenement) {
-                $membres = array_filter($evenement->getMembres(), function ($u) use ($login) {return $u->getLogin() !== $login;});
-                $membres[] = $utilisateur;
-                $evenement->setMembres($membres);
-                $evenementRepository->mettreAJour($evenement);
-            }
-
-            MessageFlash::ajouter("success", "L'utilisateur a bien été modifié !");
-            self::redirection("utilisateur", "afficherDetail");
-        } else {
-            MessageFlash::ajouter("danger", "Login, nom, prenom, email ou mot de passe actuel manquant.");
-            self::redirection("utilisateur", "afficherFormulaireMiseAJour");
-        }
+        MessageFlash::ajouter("success", "Votre profil a été mis à jour avec succès.");
+        return $this->redirection("afficherDetail");
     }
 
-    public static function supprimer(): void
+    #[Route(path: '/utilisateur/supprimer', name: 'supprimerCompte', methods: ['GET'])]
+    public function supprimerCompte(): Response
     {
-        if(!ConnexionUtilisateur::estConnecte()) {
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-        if (!self::issetAndNotNull(["login"])) {
-            MessageFlash::ajouter("warning", "Login manquant");
-            self::redirection("utilisateur", "afficherDetail");
-        }
-        $login = $_REQUEST["login"];
+            ContexteRedirection::setRoute("supprimerCompte");
+            $this->verifierConnexion("afficherFormulaireConnexion");
 
-        $evenementRepository = new EvenementRepository();
-        foreach ($evenementRepository->recupererEvenementsUtilisateur($login) as $evenement) {
-            $membres = array_filter($evenement->getMembres(), function ($u) use ($login) {return $u->getLogin() !== $login;});
-            $evenement->setMembres($membres);
-            $evenementRepository->mettreAJour($evenement);
-        }
+            $idUtilisateurConnecte = $this->connexionUtilisateur->getIdUtilisateurConnecte();
 
-        $depensesRepository = new DepenseRepository();
-        foreach ($depensesRepository->recupererDepensesPayeesOuParticipeUtilisateur($login) as $depense) {
-            if($depense->estPayeur($login)) {
-                $depensesRepository->supprimer($depense->getId());
-            }
-            else if($depense->estParticipant($login)) {
-                $participants = array_filter($depense->getParticipants(), function ($u) use ($login) {return $u->getLogin() !== $login;});
-                if(empty($participants)) {
-                    $depensesRepository->supprimer($depense->getId());
-                }
-                else {
-                    $depense->setParticipants($participants);
-                    $depensesRepository->mettreAJour($depense);
-                }
-            }
-        }
-
-        $repository = new UtilisateurRepository();
-        $repository->supprimer($login);
-        Cookie::supprimer("login");
-        Cookie::supprimer("mdp");
-        ConnexionUtilisateur::deconnecter();
-        MessageFlash::ajouter("success", "Votre compte a bien été supprimé!");
-        self::redirection("utilisateur", "afficherFormulaireConnexion");
+            $this->serviceUtilisateur->supprimerParId($idUtilisateurConnecte);
+            $this->connexionUtilisateur->deconnecter();
+            MessageFlash::ajouter("success", "Votre compte a été supprimé avec succès.");
+            return $this->redirection("accueil");
     }
 
-    public static function afficherFormulaireConnexion(): void
+    #[Route(path: '/connexion', name: 'afficherFormulaireConnexion', methods: ['GET'])]
+    public function afficherFormulaireConnexion(): Response
     {
-        if(ConnexionUtilisateur::estConnecte()) {
-            self::redirection("evenement", "afficherListeMesEvenements");
-        }
-        self::afficherVue('vueGenerale.php', [
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+
+        return $this->afficherTwig('utilisateur/formulaireConnexion.html.twig', [
             "pagetitle" => "Formulaire de connexion",
-            "cheminVueBody" => "utilisateur/formulaireConnexion.php"
+            "login" => Cookie::lire("login"),
         ]);
     }
 
-    public static function connecter(): void
+    #[Route(path: '/connexion', name: 'connecter', methods: ['POST'])]
+    public function connecter(): Response
     {
-        if(ConnexionUtilisateur::estConnecte()) {
-            self::redirection("evenement", "afficherListeMesEvenements");
-        }
-        if (!self::issetAndNotNull(["login", "mdp"])) {
-            MessageFlash::ajouter("danger", "Login ou mot de passe manquant.");
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-        $utilisateurRepository = new UtilisateurRepository();
-        /** @var Utilisateur $utilisateur */
-        $utilisateur = $utilisateurRepository->recuperer($_REQUEST["login"]);
+        ContexteRedirection::setRoute("afficherFormulaireConnexion");
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->verifierInputsFormulaire(["login", "mdp"], "afficherFormulaireConnexion");
 
-        if ($utilisateur == null) {
-            MessageFlash::ajouter("danger", "Login inconnu.");
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-
-        if (!MotDePasse::verifier($_REQUEST["mdp"], $utilisateur->getMdpHache())) {
-            MessageFlash::ajouter("danger", "Mot de passe incorrect.");
-            self::redirection("utilisateur", "afficherFormulaireConnexion");
-        }
-
-        ConnexionUtilisateur::connecter($utilisateur->getLogin());
-        Cookie::enregistrer("login", $_REQUEST["login"]);
-        Cookie::enregistrer("mdp", $_REQUEST["mdp"]);
-        self::redirection("evenement", "afficherListeMesEvenements");
+        $tableu = $this->serviceUtilisateur->verifierIdentifiantUtilisateur($_REQUEST["login"], $_REQUEST['mdp']);
+        $this->connexionUtilisateur->connecter($tableu['id'], $tableu['login']);
+        $this->connexionUtilisateurJWT->connecter($tableu['id'], $tableu['login']);
+        return $this->redirection("afficherListeMesEvenements");
     }
 
-    public static function deconnecter(): void
+    #[Route(path: '/deconnexion', name: 'deconnecter', methods: ['GET'])]
+    public function deconnecter(): RedirectResponse
     {
-        if (!ConnexionUtilisateur::estConnecte()) {
-            MessageFlash::ajouter("danger", "Utilisateur non connecté.");
-            self::redirection("base", "accueil");
-        }
-        ConnexionUtilisateur::deconnecter();
-        self::redirection("base", "accueil");
+        $this->verifierConnexion("accueil");
+        $this->connexionUtilisateur->deconnecter();
+        return $this->redirection("accueil");
     }
 
-    public static function afficherFormulaireRecuperationCompte(): void {
-        if(ConnexionUtilisateur::estConnecte()) {
-            self::redirection("evenement", "afficherListeMesEvenements");
-        }
-        self::afficherVue('vueGenerale.php', [
+    #[Route(path: '/recuperation', name: 'afficherFormulaireRecuperationCompte', methods: ['GET'])]
+    public function afficherFormulaireRecuperationCompte(): Response
+    {
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+
+        return $this->afficherTwig('utilisateur/formulaireRecuperationCompte.html.twig', [
             "pagetitle" => "Récupérer mon compte",
-            "cheminVueBody" => "utilisateur/formulaireRecuperationCompte.php"
         ]);
     }
 
-    public static function recupererCompte(): void {
-        if(ConnexionUtilisateur::estConnecte()) {
-            self::redirection("evenement", "afficherListeMesEvenements");
-        }
-        if (!self::issetAndNotNull(["email"])) {
-            MessageFlash::ajouter("warning", "Adresse email manquante");
-            self::redirection("utilisateur", "afficherFormulaireRecuperationCompte");
-        }
-        $repository = new UtilisateurRepository();
-        $utilisateurs = $repository->recupererParEmail($_REQUEST["email"]);
-        if(empty($utilisateurs)) {
-            MessageFlash::ajouter("warning", "Aucun compte associé à cette adresse email");
-            self::redirection("utilisateur", "afficherFormulaireRecuperationCompte");
-        }
-        self::afficherVue('vueGenerale.php', [
-            "pagetitle" => "Récupérer mon compte",
-            "cheminVueBody" => "utilisateur/resultatRecuperationCompte.php",
-            "utilisateurs" => $utilisateurs
+    #[Route(path: '/recuperation', name: 'demanderReinitialisationCompte', methods: ['POST'])]
+    public  function demanderReinitialisationCompte(): RedirectResponse
+    {
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->verifierInputsFormulaire(["email"], "afficherFormulaireRecuperationCompte");
+        ContexteRedirection::setRoute("afficherFormulaireRecuperationCompte");
+        $context = $this->urlGenerator->getContext();
+        $this->serviceUtilisateur->genererEtEnvoyerCodeRéinitialisation($_REQUEST['email'],$context);
+        MessageFlash::ajouter("success", "Si l'adresse e-mail existe, un lien de réinitialisation a été envoyé.");
+        return self::redirection("afficherFormulaireConnexion");
+    }
+
+    #[Route(path: '/reinitialisation-mdp/{login}/{token}', name: 'afficherFormulaireReinitialisationMdp', methods: ['GET'])]
+    public function afficherFormulaireReinitialisationMdp(string $login, string $token): Response
+    {
+        ContexteRedirection::setRoute("Le lien de réinitialisation est invalide ou a expiré.");
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->serviceUtilisateur->verifierTokenRenitialisationMDP($login,$token);
+        return self::afficherTwig('utilisateur/formulaireNouveauMdp.html.twig', [
+            "pagetitle" => "Nouveau mot de passe",
+            "login" => $login,
+            "token" => $token
         ]);
+    }
+
+    #[Route(path: '/reinitialisation-mdp', name: 'reinitialiserMdp', methods: ['POST'])]
+    public function reinitialiserMdp(): RedirectResponse
+    {
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->verifierInputsFormulaire(["login", "token", "mdp", "mdp2"], "afficherFormulaireConnexion");
+        ContexteRedirection::setRoute("afficherFormulaireReinitialisationMdp", ['login' => $_REQUEST['login'], 'token' => $_REQUEST['token']]);
+        $login = $_REQUEST['login'];
+        $token = $_REQUEST['token'];
+        $nouveauMdp = $_REQUEST['mdp'];
+        $nouveauMdp2 = $_REQUEST['mdp2'];
+
+        $this->serviceUtilisateur->reinitialiserMdp($login, $token, $nouveauMdp, $nouveauMdp2);
+        MessageFlash::ajouter("success", "Votre mot de passe a été réinitialisé avec succès ! Vous pouvez maintenant vous connecter.");
+        return self::redirection("afficherFormulaireConnexion");
+    }
+
+    #[Route(path: '/verification-compte/{login}', name: 'afficherFormulaireVerificationCode', methods: ['GET'])]
+    public function afficherFormulaireVerificationCode(string $login): Response
+    {
+        ContexteRedirection::setRoute('afficherFormulaireConnexion');
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->serviceUtilisateur->recupererParLogin($login, true);
+        return self::afficherTwig('utilisateur/formulaireVerificationCode.html.twig', [
+            "pagetitle" => "Vérification du compte",
+            "login" => $login
+        ]);
+    }
+
+    #[Route(path: '/verification-compte', name: 'verifierCode', methods: ['POST'])]
+    public function verifierCode(): RedirectResponse
+    {
+        $this->verifierConnexion("afficherListeMesEvenements", false);
+        $this->verifierInputsFormulaire(["login", "codeSecret"], "afficherFormulaireVerificationCode");
+        ContexteRedirection::setRoute("afficherFormulaireVerificationCode", ['login' => $_REQUEST['login']]);
+        $login = $_REQUEST['login'];
+        $codeSecret = $_REQUEST['codeSecret'];
+        $this->serviceUtilisateur->validerCodeSecret($login, $codeSecret);
+        MessageFlash::ajouter("success", "Votre compte a été activé avec succès ! Vous pouvez maintenant vous connecter.");
+        return self::redirection("afficherFormulaireConnexion");
     }
 }

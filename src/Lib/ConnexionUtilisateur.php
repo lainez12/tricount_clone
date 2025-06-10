@@ -2,51 +2,54 @@
 
 namespace App\VeryBadSplit\Lib;
 
-use App\VeryBadSplit\Modele\DataObject\Utilisateur;
 use App\VeryBadSplit\Modele\HTTP\Session;
-use App\VeryBadSplit\Modele\Repository\UtilisateurRepository;
 
-class ConnexionUtilisateur
+class ConnexionUtilisateur implements ConnexionUtilisateurInterface
 {
-    private static string $cleConnexion = "_utilisateurConnecte";
+    private string $cleConnexion = "_utilisateurConnecte";
+    private string $cleLogin = "loginUtilisateurConnecte";
 
-    public static function connecter(string $loginUtilisateur): void
+    public function connecter(int $idUtilisateur, string $login): void
     {
         $session = Session::getInstance();
-        $session->enregistrer(ConnexionUtilisateur::$cleConnexion, $loginUtilisateur);
+        $session->enregistrer($this->cleConnexion, $idUtilisateur);
+        $session->enregistrer($this->cleLogin, $login);
     }
 
-    public static function estConnecte(): bool
+    public function estConnecte(): bool
     {
         $session = Session::getInstance();
-        return $session->contient(ConnexionUtilisateur::$cleConnexion);
+        return $session->contient($this->cleConnexion);
     }
 
-    public static function deconnecter() : void
+    public function deconnecter() : void
     {
         $session = Session::getInstance();
-        $session->supprimer(ConnexionUtilisateur::$cleConnexion);
+        $session->supprimer($this->cleConnexion);
     }
 
-    public static function getLoginUtilisateurConnecte(): ?string
+    public function getIdUtilisateurConnecte(): ?int
     {
         $session = Session::getInstance();
-        if ($session->contient(ConnexionUtilisateur::$cleConnexion)) {
-            return $session->lire(ConnexionUtilisateur::$cleConnexion);
+        if ($session->contient($this->cleConnexion)) {
+            return $session->lire($this->cleConnexion);
         } else
             return null;
     }
 
-    public static function estUtilisateur($login): bool
+    public function estUtilisateur($login): bool
     {
-        return (ConnexionUtilisateur::estConnecte() &&
-            ConnexionUtilisateur::getLoginUtilisateurConnecte() == $login
+        return ($this->estConnecte() &&
+            $this->getIdUtilisateurConnecte() == $login
         );
     }
 
-    public static function tel() : int
+    public function getLoginUtilisateurConnecte(): ?String
     {
-        //TO-DO
-        return 5;
+        $session = Session::getInstance();
+        if ($session->contient($this->cleLogin)) {
+            return $session->lire($this->cleLogin);
+        } else
+            return null;
     }
 }

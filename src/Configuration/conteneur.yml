@@ -1,0 +1,95 @@
+services:
+  _defaults:
+    autowire: true  # Active le branchement automatique pour tous les services
+
+  App\VeryBadSplit\:
+    resource: '..'
+
+  App\VeryBadSplit\Configuration\ConfigurationBDDInterface: '@App\VeryBadSplit\Configuration\ConfigurationBDDMySQL'
+  Symfony\Component\DependencyInjection\ContainerInterface: '@service_container'
+
+  request_stack:
+    class: Symfony\Component\HttpFoundation\RequestStack
+
+  connexion_utilisateur:
+    class: App\VeryBadSplit\Lib\ConnexionUtilisateur
+    public: true
+
+  connexionJWT:
+    class: App\VeryBadSplit\Lib\ConnexionUtilisateurJWT
+    public: true
+
+  url_generator:
+    class: Symfony\Component\Routing\Generator\UrlGenerator
+    arguments: [ '@routes', '@request_context' ]
+    public: true
+
+  url_helper:
+    class: Symfony\Component\HttpFoundation\UrlHelper
+    arguments: [ '@request_stack', '@request_context' ]
+    public: true
+
+  #Twig
+  Twig\Loader\FilesystemLoader:
+    class: Twig\Loader\FilesystemLoader
+    arguments: ['%project_root%/src/vue/pages/']
+  Twig\Environment:
+    class: Twig\Environment
+    public: true
+    arguments:
+      $loader: '@Twig\Loader\FilesystemLoader'
+      $options:
+        autoescape: 'html'
+        strict_variables: true
+        debug: true
+
+
+
+  query_builder:
+    class: App\VeryBadSplit\Modele\Repository\QueryBuilder
+    public: true
+
+  # Mapper Objects
+  evenement_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\MapperEvenement
+    public: true
+
+  utilisateur_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\MapperUtilisateur
+    public: true
+
+  depense_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\MapperDepense
+    public: true
+
+  abstract_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\AbstractMapper
+    public: true
+
+  #Controleurs
+  App\VeryBadSplit\Controleur\ControleurBase:
+    public: true
+
+  App\VeryBadSplit\Controleur\ControleurUtilisateur:
+    public: true
+
+  App\VeryBadSplit\Controleur\ControleurEvenement:
+    public: true
+
+  App\VeryBadSplit\Controleur\ControleurDepense:
+    public: true
+
+  App\VeryBadSplit\Controleur\API\ControleurGeneriqueAPI:
+    public: true
+
+  App\VeryBadSplit\Controleur\API\ControleurUtilisateurAPI:
+    public: true
+
+  App\VeryBadSplit\Controleur\API\ControleurEvenementAPI:
+    public: true
+
+  App\VeryBadSplit\Controleur\API\ControleurDepenseAPI:
+    public: true
+
+  App\VeryBadSplit\Controleur\ControleurGenerique:
+    public: true

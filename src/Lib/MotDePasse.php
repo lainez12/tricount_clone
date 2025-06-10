@@ -17,20 +17,4 @@ class MotDePasse
     {
         return MotDePasse::hacher($mdpClair) === $mdpHache;
     }
-
-    /**
-     * @throws Exception
-     */
-    public static function genererChaineAleatoire(int $nbCaracteres = 22): string
-    {
-        // 22 caractères par défaut pour avoir au moins 128 bits aléatoires
-        $octetsAleatoires = random_bytes(ceil($nbCaracteres * 6 / 8));
-        return substr(base64_encode($octetsAleatoires), 0, $nbCaracteres);
-    }
-
-    public static function important($x, $y)
-    {
-        //Je crois que ça ne marche pas hahahaha
-        //Je vais simplement retirer le code pour le moment
-    }
 }

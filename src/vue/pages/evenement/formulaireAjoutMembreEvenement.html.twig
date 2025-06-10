@@ -1,0 +1,23 @@
+                
+<form id="form_ajouter_utilisateur_evenement_{{ evenement.id }}">
+    <div class="field">
+        <div class="control has-icons-left">
+            <input id="rechercheUtilisateur" 
+                    name="rechercheUtilisateur" 
+                    class="input is-large" 
+                    type="text"
+                    placeholder="Tapez le nom ou l'email..." 
+                    autocomplete="off">
+            <span class="icon is-left"><ion-icon name="search"></ion-icon></span>
+        </div>
+    </div>
+
+    <!-- Liste d'auto-complétion -->
+    <div class="field">
+        <div id="suggestions-list" class="box" style="display: none;">
+        </div>
+    </div>
+
+    <input type="hidden" name="membreLogin" id="membreLogin" value="">
+    <input type="hidden" name="evenementId" id="evenementId" value="{{ evenement.id }}">
+</form>

@@ -1,0 +1,111 @@
+services:
+
+  request_stack:
+    class: Symfony\Component\HttpFoundation\RequestStack
+
+  twig_loader:
+    class: Twig\Loader\FilesystemLoader
+    arguments: [ '%project_root%/src/vue/pages/' ]
+  twig:
+    class: Twig\Environment
+    arguments:
+      $loader: '@twig_loader'
+      $options:
+        autoescape: 'html'
+        strict_variables: true
+
+  url_generator:
+    class: Symfony\Component\Routing\Generator\UrlGenerator
+    arguments: [ '@routes', '@request_context' ]
+
+  url_helper:
+    class: Symfony\Component\HttpFoundation\UrlHelper
+    arguments: [ '@request_stack', '@request_context' ]
+
+  connexion_utilisateur:
+    class: App\VeryBadSplit\Lib\ConnexionUtilisateur
+
+  connexion_utilisateur_jwt:
+    class: App\VeryBadSplit\Lib\ConnexionUtilisateurJWT
+
+  configuration_bdd:
+    class: App\VeryBadSplit\Configuration\ConfigurationBDDMySQL
+
+  connexion_base_de_donnees:
+    class: App\VeryBadSplit\Modele\Repository\ConnexionBaseDeDonnees
+    arguments: [ '@configuration_bdd' ]
+
+  query_builder:
+    class: App\VeryBadSplit\Modele\Repository\QueryBuilder
+    arguments: [ '@connexion_base_de_donnees' ]
+
+  # Mapper
+  mapper_utilisateur:
+    class: App\VeryBadSplit\Modele\Mapper\MapperUtilisateur
+
+  # Repositories
+  depense_repository:
+    class: App\VeryBadSplit\Modele\Repository\DepenseRepository
+    arguments: [ '@query_builder', '@depense_mapper' ]
+
+  evenement_repository:
+    class: App\VeryBadSplit\Modele\Repository\EvenementRepository
+    arguments: [ '@query_builder', '@evenement_mapper', '@mapper_utilisateur' ]
+
+  utilisateur_repository:
+    class: App\VeryBadSplit\Modele\Repository\UtilisateurRepository
+    arguments: [ '@query_builder', '@utilisateur_mapper' ]
+
+  # Mapper Objects
+  evenement_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\MapperEvenement
+
+  utilisateur_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\MapperUtilisateur
+
+  depense_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\MapperDepense
+
+  abstract_mapper:
+    class: App\VeryBadSplit\Modele\Mapper\AbstractMapper
+  # Services
+  service_depense:
+    class: App\VeryBadSplit\Service\ServiceDepense
+    arguments: [ '@evenement_repository', '@utilisateur_repository', '@depense_repository' ]
+
+  service_evenement:
+    class: App\VeryBadSplit\Service\ServiceEvenement
+    arguments: [ '@evenement_repository', '@utilisateur_repository', '@depense_repository' ]
+
+  service_utilisateur:
+    class: App\VeryBadSplit\Service\ServiceUtilisateur
+    arguments: [ '@evenement_repository', '@utilisateur_repository', '@depense_repository' ]
+
+  # Controleurs
+  controleur_generique:
+    class: App\VeryBadSplit\Controleur\ControleurGenerique
+    arguments: [ '@twig', '@url_generator' ]
+
+  controleur_base:
+    class: App\VeryBadSplit\Controleur\ControleurBase
+    arguments: [ '@twig', '@url_generator' ]
+
+  controleur_depense:
+    class: App\VeryBadSplit\Controleur\ControleurDepense
+    arguments: [ '@service_depense', '@twig', '@url_generator', '@connexion_utilisateur' ]
+
+  controleur_evenement:
+    class: App\VeryBadSplit\Controleur\ControleurEvenement
+    arguments: [ '@service_evenement', '@twig', '@url_generator', '@connexion_utilisateur' ]
+
+  controleur_utilisateur:
+    class: App\VeryBadSplit\Controleur\ControleurUtilisateur
+    arguments: [ '@twig', '@url_generator', '@service_utilisateur', '@connexion_utilisateur', '@connexion_utilisateur_jwt' ]
+
+  controleur_evenement_api:
+    class: App\VeryBadSplit\Controleur\API\ControleurEvenementAPI
+    arguments: [ '@twig', '@url_generator', '@service_evenement', '@connexion_utilisateur_jwt' ]
+
+  controleur_utilisateur_api:
+    class: App\VeryBadSplit\Controleur\API\ControleurUtilisateurAPI
+    arguments: [ '@twig', '@url_generator', '@service_utilisateur', '@service_evenement', '@connexion_utilisateur_jwt',  ]

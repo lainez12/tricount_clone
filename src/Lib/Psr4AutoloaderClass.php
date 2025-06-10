@@ -178,10 +178,10 @@ class Psr4AutoloaderClass
 
             // replace the namespace prefix with the base directory,
             // replace namespace separators with directory separators
-            // in the relative class name, append with .php
+            // in the relative class name, append with RelationshipInterface.php
             $file = $base_dir
                 . str_replace('\\', '/', $relative_class)
-                . '.php';
+                . 'RelationshipInterface.php';
 
             // if the mapped file exists, require it
             if ($this->requireFile($file)) {

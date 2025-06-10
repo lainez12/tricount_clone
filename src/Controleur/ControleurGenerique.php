@@ -2,53 +2,80 @@
 
 namespace App\VeryBadSplit\Controleur;
 
+
+use App\VeryBadSplit\Lib\ConnexionUtilisateurInterface;
+use App\VeryBadSplit\Lib\ContexteRedirection;
 use App\VeryBadSplit\Lib\MessageFlash;
-use JetBrains\PhpStorm\NoReturn;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Generator\UrlGenerator;
+use Twig\Environment;
 
-abstract class ControleurGenerique {
+class ControleurGenerique
+{
+    public function __construct(private Environment $twig, #[Autowire('@url_generator')] protected UrlGenerator $urlGenerator, #[Autowire('@connexion_utilisateur')] protected ConnexionUtilisateurInterface $connexionUtilisateur){}
 
-    protected static function afficherVue(string $cheminVue, array $parametres = []): void
+    protected function afficherTwig(string $cheminVue, array $parametres = []): Response
     {
-        extract($parametres);
-        $messagesFlash = MessageFlash::lireTousMessages();
-        require __DIR__ . "/../vue/$cheminVue";
-    }
-    
-    #[NoReturn]
-    protected static function redirection(string $controleur = "", string $action = "", array $query = []) : void
-    {
-        $queryString = [];
-        if ($action != "") {
-            $queryString[] = "action=$action";
-        }
-        if ($controleur != "") {
-            $queryString[] = "controleur=$controleur";
-        }
-        foreach ($query as $name => $value) {
-            $name = rawurlencode($name);
-            $value = rawurlencode($value);
-            $queryString[] = "$name=$value";
-        }
-        $url = "Location: ./controleurFrontal.php?" . join("&", $queryString);
-        header($url);
-        exit();
+        
+        return new Response($this->twig->render($cheminVue, $parametres));
     }
 
-    public static function afficherErreur($messageErreur = ""): void
+    public function redirection(string $nomRoute, array $parametres = []): RedirectResponse
     {
-        self::afficherVue('vueGenerale.php', [
+        $routerURL = rawurlencode($nomRoute);
+        foreach ($parametres as $t) {
+            $t = rawurlencode($t);
+        }
+        $url = $this->urlGenerator->generate($routerURL, $parametres);
+
+        return new RedirectResponse($url);
+    }
+
+    public function afficherErreur($messageErreur = "", $statusCode = 500): Response
+    {
+        $contenu = $this->twig->render('erreur.html.twig', [
             "pagetitle" => "Problème",
-            "cheminVueBody" => "erreur.php",
             "messageErreur" => $messageErreur
         ]);
+
+        $reponse = new Response($contenu, $statusCode);
+
+        return $reponse;
     }
 
-    public static function issetAndNotNull(array $requestParams) : bool {
+    public function issetAndNotNull(array $requestParams): bool
+    {
         foreach ($requestParams as $param) {
-            if(!(isset($_REQUEST[$param]) && $_REQUEST[$param] != null)) {
+            if (!(isset($_REQUEST[$param]) && $_REQUEST[$param] != null)) {
                 return false;
             }
         }
         return true;
+    }
+
+    public function verifierInputsFormulaire(array $requestParams, string $routeRedirection)
+    {
+        if (!$this->issetAndNotNull($requestParams)) {
+            ContexteRedirection::setRoute($routeRedirection);
+            throw new \Exception("Le formulaire n'est pas valide");
+        }
+    }
+
+    public function verifierConnexion(string $routeRedirection, bool $doitEtreConnecter = true)
+    {
+        if ($this->connexionUtilisateur->estConnecte())
+        {
+            if (!$doitEtreConnecter){
+               ContexteRedirection::setRoute($routeRedirection);
+               throw new \Exception("Utilisateur est déjà connecté.", Response::HTTP_FORBIDDEN);
+            }
+        } else {
+            if ($doitEtreConnecter){
+                ContexteRedirection::setRoute($routeRedirection);
+                throw new \Exception("Utilisateur n'est pas connecté", Response::HTTP_FORBIDDEN);
+            }
+        }
     }
 }

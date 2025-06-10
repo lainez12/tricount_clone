@@ -1,0 +1,47 @@
+{# src/vue/pages/utilisateur/formulaireNouveauMdp.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block page_title %}{{ pagetitle }}{% endblock %}
+
+{% block page_content %}
+    <div class="hero-body pt-0 mt-0">
+        <div class="container">
+            <div class="columns is-centered">
+                <div class="column is-6 box has-background-black-ter">
+                    <p class="is-size-2 has-text-centered has-text-white-ter">Définir un nouveau mot de passe</p>
+                    <form action="{{ route('reinitialiserMdp') }}" method="post"> {# Nouvelle action #}
+                        <input type="hidden" name="login" value="{{ login }}">
+                        <input type="hidden" name="token" value="{{ token }}">
+
+                        <div class="field">
+                            <label class="label is-size-4" for="mdp">Nouveau mot de passe</label>
+                            <div class="control has-icons-left">
+                                <input id="mdp" name="mdp" class="input is-large" type="password"
+                                       placeholder="********" required>
+                                <span class="icon is-left"><ion-icon name="key"></ion-icon></span>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label class="label is-size-4" for="mdp2">Confirmer le nouveau mot de passe</label>
+                            <div class="control has-icons-left">
+                                <input id="mdp2" name="mdp2" class="input is-large" type="password"
+                                       placeholder="********" required>
+                                <span class="icon is-left"><ion-icon name="key"></ion-icon></span>
+                            </div>
+                        </div>
+
+                        <input type='hidden' name='action' value='reinitialiserMdp'> {# Nouvelle action #}
+                        <input type='hidden' name='controleur' value='utilisateur'>
+                        <div class="buttons is-centered">
+                            <button class="button has-background-black is-size-4">
+                                <span class="icon is-left"><ion-icon name="lock-open"></ion-icon></span>
+                                <span>Définir le nouveau mot de passe</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

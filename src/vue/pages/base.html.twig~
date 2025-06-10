@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block page_title %}{{ pagetitle }}{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('../ressources/css/bulma.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('../ressources/css/styles.css') }}">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    <script type="text/javascript" src="{{ asset('../ressources/js/lib/bulma.js') }}" defer></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+    <script>
+        // Variables globales pour l'application
+        window.siteBase = "{{ asset('.') }}"+'/';
+        window.apiBase = window.siteBase+'api/';
+        console.log(window.siteBase);
+        console.log(window.apiBase);
+    </script>
+    <script type="module" src="{{ asset('../ressources/js/app.js') }}" defer></script>
+    <link rel="icon" type="image/x-icon" href="{{ asset('../ressources/image/favicon.ico') }}">
+</head>
+<body style="background: url('{{ asset('../ressources/image/background.jpg') }}') no-repeat center center fixed;">
+    <section class="hero is-fullheight">
+        <div class="hero-head pb-0 mb-0">
+            <nav class="navbar" role="navigation" aria-label="main navigation">
+                <div class="container">
+                    <div class="navbar-brand is-active">
+                        <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="navSite">
+                            <span aria-hidden="true"></span>
+                            <span aria-hidden="true"></span>
+                            <span aria-hidden="true"></span>
+                            <span aria-hidden="true"></span>
+                        </a>
+                    </div>
+                    <div id="navSite" class="navbar-menu">
+                        <div class="navbar-start">
+                            <a href="{{ route('accueil') }}" class="navbar-item">Accueil</a>
+                            {% if idUtilisateurConnecte %}
+                                <a href="{{ route('afficherListeMesEvenements') }}" class="navbar-item">
+                                    Mes événements
+                                </a>
+                                <a href="{{ route('afficherDetail') }}" class="navbar-item">
+                                    Mon compte
+                                </a>
+                                <a href="{{ route('deconnecter')}}" class="navbar-item">
+                                    Se déconnecter
+                                </a>
+                            {% else %}
+                                <a href="{{ route('afficherFormulaireConnexion') }}" class="navbar-item">
+                                    Se connecter
+                                </a>
+                                <a href="{{ route('afficherFormulaireCreation') }}" class="navbar-item">
+                                    S'inscrire
+                                </a>
+                            {% endif %}
+                        </div>
+                        <div class="navbar-end"></div>
+                    </div>
+                </div>
+            </nav>
+            <div id="flashes-container">
+                {% for type in ["success", "info", "warning", "danger"] %}
+                    {% for message in messagesFlash.lireMessages(type) %}
+                        <span class="flash flashes flashes-{{ type }}">
+                            <button class="delete"></button>
+                            {{ message }}
+                        </span>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+        </div>
+        {% block page_content %}{% endblock %}
+        <div class="hero-foot">
+            <div class="content has-text-centered">
+                <p><strong>&copy; Very Bad Split</strong></p>
+            </div>
+        </div>
+    </section>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@latest/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://cdn.jsdelivr.net/npm/ionicons@latest/dist/ionicons/ionicons.js"></script>
+</body>
+</html>

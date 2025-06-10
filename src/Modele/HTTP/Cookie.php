@@ -5,7 +5,8 @@ namespace App\VeryBadSplit\Modele\HTTP;
 class Cookie
 {
 
-    public static function contient($cle) : bool {
+    public static function contient($cle): bool
+    {
         return isset($_COOKIE[$cle]);
     }
 
@@ -20,10 +21,19 @@ class Cookie
 
     public static function lire(string $cle): mixed
     {
+        if (!isset($_COOKIE[$cle])) {
+            return null;
+        }
+
+        $valeur = $_COOKIE[$cle];
+        if ($valeur === null) {
+            return null;
+        }
+
         return unserialize($_COOKIE[$cle]);
     }
 
-    public static function supprimer($cle) : void
+    public static function supprimer($cle): void
     {
         unset($_COOKIE[$cle]);
         setcookie($cle, "", 1);

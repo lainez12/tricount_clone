@@ -1,0 +1,33 @@
+{% extends 'base.html.twig' %}
+
+{% block page_title %}{{ pagetitle }}{% endblock %}
+
+{% block page_content %}
+<div class="hero-body pt-0 mt-5 is-align-items-stretch">
+    <div class="container">
+        <div class="has-text-centered is-size-2 has-text-white-ter">
+            <p>Mes événements <span data-htmlfun="evenement.nombreEvenements()"></span></p>
+        </div>
+        <div class='columns is-centered mt-2'>
+            <div class='column is-6'>
+                <div class="has-text-centered">
+                    <form method="post" id="form_creer_evenement">
+                        <div class="field has-addons is-justify-content-center">
+                            <div class="control is-expanded">
+                                <input class="input" type="text" name="nom_evenement" placeholder="Nom de l'événement" required>
+                            </div>
+                            <div class="control">
+                                <button type="submit" class="button has-background-black has-text-white-ter">
+                                    Créer un événement
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="mt-5" data-htmlfun="evenement.afficherListeEvenements" data-onload="evenement.chargerEvenements()">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

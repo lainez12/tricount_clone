@@ -2,153 +2,104 @@
 
 namespace App\VeryBadSplit\Modele\Repository;
 
-use App\VeryBadSplit\Lib\ConnexionUtilisateur;
-use App\VeryBadSplit\Modele\DataObject\Depense;
+
+use App\VeryBadSplit\Lib\TypeMessageFlash;
+use App\VeryBadSplit\Modele\Attributes\ManyToMany;
 use App\VeryBadSplit\Modele\DataObject\Evenement;
 use App\VeryBadSplit\Modele\DataObject\Utilisateur;
-use DateTime;
-use PDO;
+use App\VeryBadSplit\Modele\Mapper\MapperInterface;
+use App\VeryBadSplit\Modele\Repository\Exception\RepositoryException;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-class EvenementRepository
+class EvenementRepository extends EntityRepository implements EvenementRepositoryInterface
 {
-    private function recupererPar($critere, $valeur) : ?Evenement
+    public function __construct(QueryBuilder $queryBuilder, #[Autowire('@evenement_mapper')] MapperInterface $mapper, #[Autowire('@utilisateur_mapper')] private MapperInterface $mapperUtilisateur)
     {
-        $pdoStatement = ConnexionBaseDeDonnees::getPdo()->prepare(
-            "SELECT * FROM app_db WHERE $critere = '$valeur'"
-        );
-        $pdoStatement->execute();
-
-        $data = $pdoStatement->fetchAll(PDO::FETCH_ASSOC);
-        if(!$data) {
-            return null;
-        }
-
-        $depenses = [];
-        foreach ($data as $depense) {
-            $depenses[] = new Depense(
-                id: $depense['idDepense'],
-                titre: $depense['titreDepense'],
-                date: new DateTime($depense['dateDepense']),
-                montant: $depense['montantDepense'],
-                payeur: new Utilisateur(
-                    login: $depense['loginPayeur'],
-                    nom: $depense['nomPayeur'],
-                    prenom: $depense['prenomPayeur'],
-                ),
-                participants: Utilisateur::construireUtilisateursDepuisListe(json_decode($depense['participantsDepense'], true))
-            );
-        }
-
-        $premiereLigne = $data[0];
-        return new Evenement(
-            id: $premiereLigne['idEvenement'],
-            codeSecret: $premiereLigne['codeSecretEvenement'],
-            titre: $premiereLigne['titreEvenement'],
-            date: new DateTime($premiereLigne['dateEvenement']),
-            proprietaire: new Utilisateur(
-                login: $premiereLigne['loginProprietaire'],
-                nom: $premiereLigne['nomProprietaire'],
-                prenom: $premiereLigne['prenomProprietaire'],
-                email: $premiereLigne['emailProprietaire'],
-                mdpHache: $premiereLigne['mdpHacheProprietaire'],
-                mdp: $premiereLigne['mdpProprietaire']
-            ),
-            membres: Utilisateur::construireUtilisateursDepuisListe(json_decode($premiereLigne['membresEvenement'], true)),
-            depenses: $depenses
-        );
-    }
-
-    public function recuperer($id) : ?Evenement
-    {
-       return $this->recupererPar("idEvenement", $id);
+        parent::__construct($queryBuilder, $mapper);
     }
 
     public function recupererParCodeSecret($code) : ?Evenement
     {
-        return $this->recupererPar("codeSecretEvenement", $code);
-    }
-
-    /**
-     * @return Evenement[]
-     */
-    public function recupererEvenementsUtilisateur($login) : array
-    {
-        $pdoStatement = ConnexionBaseDeDonnees::getPdo()->prepare(
-            "SELECT DISTINCT idEvenement, codeSecretEvenement, titreEvenement, dateEvenement,
-                           loginProprietaire, nomProprietaire, prenomProprietaire, membresEvenement
-                        FROM app_db
-                        WHERE JSON_CONTAINS(membresEvenement, JSON_OBJECT('login', :login))"
-        );
-        $pdoStatement->execute(['login' => $login]);
-        $data = $pdoStatement->fetchAll(PDO::FETCH_ASSOC);
-        if(!$data) {
-            return [];
+        /** @var Evenement $evenement*/
+        $evenement = $this->recupererUnParAttribut("codeSecretEvenement", $code);
+        if (empty($evenement)) {
+            throw new RepositoryException("Evenement n'existe pas",404, TypeMessageFlash::WARNING->value);
         }
-        $evenements = [];
-        foreach ($data as $evenement) {
-            $evenements[] = new Evenement(
-                id: $evenement['idEvenement'],
-                codeSecret: $evenement['codeSecretEvenement'] ?? null,
-                titre: $evenement['titreEvenement'] ?? null,
-                date: new DateTime($evenement['dateEvenement']),
-                proprietaire: new Utilisateur(
-                    login: $evenement['loginProprietaire']
-                ),
-                membres: Utilisateur::construireUtilisateursDepuisListe(json_decode($evenement['membresEvenement'], true))
-            );
-        }
-        return $evenements;
+        $evenement = $this->recupererMemebresEtDepense($evenement->getId());
+        return $evenement;
     }
 
-    public function mettreAJour(Evenement $evenement): void
+    public function creerDataObject($titre) : ?Evenement
     {
-        $map = [
-            "idEvenement" => $evenement->getId(),
-            "codeSecretEvenement" => $evenement->getCodeSecret(),
-            "titreEvenement" => $evenement->getTitre(),
-            "dateEvenement" => $evenement->getDate()->format('Y-m-d H:i:s'),
-            "membresEvenement" => Utilisateur::formatJsonListeUtilisateurs($evenement->getMembres())
-        ];
-
-        $nomsColonnes = array_keys($map);
-        $setArray = array_map(function ($nomcolonne) {
-            return "$nomcolonne=:$nomcolonne";
-        }, $nomsColonnes);
-        $setString = join(', ', $setArray);
-        $sql = "UPDATE app_db SET $setString WHERE idEvenement=:idEvenement";
-        $pdoStatement = ConnexionBaseDeDonnees::getPdo()->prepare($sql);
-        $pdoStatement->execute($map);
+        /** @var Evenement $evenement*/
+        $evenement = $this->mapper->toDataObject(['titreEvenement' => $titre]);
+        $evenement->setCodeSecret(uniqid());
+        return $evenement;
     }
 
-    public function supprimer(int $id): bool
+    public function recupererMembres(int $idEvenement): Evenement
     {
-        $sql = "DELETE FROM app_db WHERE idEvenement=:idEvenement";
-        $pdoStatement = ConnexionBaseDeDonnees::getPDO()->prepare($sql);
-        $pdoStatement->execute(['idEvenement' => $id]);
-        return ($pdoStatement->rowCount() > 0);
+        $nomRelation = 'membres';
+        $nomGroupAlias = 'membres';
+        $nomFunction = 'ajouterMembre';
+        /** @var Evenement $evenement */
+        $evenement = $this->recupererAvecUneRelationManyToMany($idEvenement, $nomRelation, $nomGroupAlias, $nomFunction);
+        return $evenement;
     }
 
-    public function getNextId() : int
+    public function recupererDepenses(int $idEvenement) : Evenement
     {
-        $query = ConnexionBaseDeDonnees::getPdo()->query("SELECT MAX(idEvenement) FROM app_db");
-        $query->execute();
-        $obj = $query->fetch();
-        return $obj[0] === null ? 0 : $obj[0] + 1;
+        $nomRelation = 'depenses';
+        $nomGroupAlias = 'depenseEvenement';
+        $nomFunction = 'ajouterDepense';
+        /** @var Evenement $evenement*/
+        $evenement = $this->recupererAvecUneRelationOneToMany($idEvenement, $nomRelation, $nomGroupAlias, $nomFunction);
+        return $evenement;
     }
 
-    public function compterNombreEvenementProprietaire($loginProprietaire): int
+
+    public function recupererMemebresEtDepense(int $idEvenement): Evenement
     {
-        $sql = "SELECT COUNT(DISTINCT idEvenement) FROM app_db WHERE loginProprietaire=:loginProprietaire";
-        $pdoStatement = ConnexionBaseDeDonnees::getPDO()->prepare($sql);
-        $pdoStatement->execute(["loginProprietaire" => $loginProprietaire]);
-        $obj = $pdoStatement->fetch();
-        return $obj[0] === null ? 0 : $obj[0];
+        $evenementAvecMemebres = $this->recupererMembres($idEvenement);
+        $evenementAvecDepenses = $this->recupererDepenses($idEvenement);
+        $evenementAvecDepenses->setMembres($evenementAvecMemebres->getMembres());
+        return $evenementAvecDepenses;
     }
 
-    public function unlog()
+    public function ajouterMembre(int $idEvenement, int $idMembre)
     {
-        if(ConnexionUtilisateur::estConnecte()) {
-            echo "To-DO unlog";
-        }
+        /** @var ManyToMany $relationMembres */
+        $relationMembres = $this->mapper->recupererRelation('membres');
+        $this->insertIntoRelationManyToMany($relationMembres,$idEvenement,$idMembre);
+    }
+
+    public function effacerMembre(int $idEvenement, int $idMembre)
+    {
+        /** @var ManyToMany $relationMembres */
+        $relationMembres = $this->mapper->recupererRelation('membres');
+        $this->deleteFromRelationManyToMany($relationMembres,$idEvenement,$idMembre);
+    }
+
+    public function recupererTableUtilisateursMoinsRelationsMembreParId(int $idEvenement) : array
+    {
+        $relationMembre = $this->mapper->recupererRelation('membres');
+        $mapperUtilisateur = new ($relationMembre->getTargetMapper())();
+        $this->creerQueryPourNonMembres($idEvenement);
+        return $this->executeEtConstruirArrayAvecAutreMapper($mapperUtilisateur);
+    }
+
+    public function creerQueryPourNonMembres(int $idEvenement) : void {
+        $relationMembre = $this->mapper->recupererRelation('membres');
+        $mapperUtilisateur = new ($relationMembre->getTargetMapper())();
+        $nameIdThis = $this->mapper->getPrimaryKeyNames();
+        $inverseTable = $relationMembre->getInversedTable();
+        $idInverseTable = $relationMembre->getInversedId();
+        $idJoinTable = $relationMembre->getJoinId();
+        $joinTable =  $relationMembre->getJoinTable();
+        $this->recupereTousMinusRelationManyToMany($mapperUtilisateur, $nameIdThis, $inverseTable, $idInverseTable, $joinTable, $idJoinTable,$idEvenement);
+    }
+
+    public function recuperEvenementsDunMembreAvecMembre(int $idMembre) : array {
+        return $this->recupererAvecUneRelationManyToManyEtWhere('idUtilisateur',$idMembre, 'membres', 'membres', 'membres','ajouterMembre');
     }
 }

@@ -34,7 +34,6 @@ class MessageFlash
         $session = Session::getInstance();
         if (!MessageFlash::contientMessage($type))
             return [];
-
         $messagesFlash = $session->lire(MessageFlash::$cleFlash);
         $messages = $messagesFlash[$type];
         unset($messagesFlash[$type]);
@@ -46,8 +45,8 @@ class MessageFlash
     public static function lireTousMessages() : array
     {
         $tousMessages = [];
-        foreach(["success", "info", "warning", "danger"] as $type) {
-            $tousMessages[$type] = MessageFlash::lireMessages($type);
+        foreach(TypeMessageFlash::cases() as $type) {
+            $tousMessages[$type->value] = MessageFlash::lireMessages($type->value);
         }
         return $tousMessages;
     }

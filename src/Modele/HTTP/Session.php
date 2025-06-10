@@ -57,7 +57,9 @@ class Session
 
     public function supprimer($nom): void
     {
+        //erreur
         unset($_SESSION[$nom]);
+        $this->detruire();
     }
 
     public function detruire() : void

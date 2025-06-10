@@ -1,0 +1,45 @@
+{# src/vue/pages/utilisateur/formulaireVerificationCode.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block page_title %}{{ pagetitle }}{% endblock %}
+
+{% block page_content %}
+    <div class="hero-body pt-0 mt-0">
+        <div class="container">
+            <div class="columns is-centered">
+                <div class="column is-6 box has-background-black-ter">
+                    <p class="is-size-2 has-text-centered has-text-white-ter">Vérification de compte</p>
+                    <form action="{{ route('verifierCode') }}" method="post">
+                        <div class="field">
+                            <label class="label is-size-4" for="login">Nom d'utilisateur</label>
+                            <div class="control has-icons-left">
+                                <input id="login" name="login" class="input is-large" type="text"
+                                       placeholder="Votre nom d'utilisateur"
+                                       value="{{ login is defined ? login : '' }}" required readonly> {# Rend le champ lecture seule #}
+                                <span class="icon is-left"><ion-icon name="person"></ion-icon></span>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="label is-size-4" for="codeSecret">Code de vérification</label>
+                            <div class="control has-icons-left">
+                                <input id="codeSecret" name="codeSecret" class="input is-large" type="text"
+                                       placeholder="Entrez votre code secret"
+                                       required minlength="6" maxlength="6">
+                                <span class="icon is-small is-left"><ion-icon name="lock-closed"></ion-icon></span>
+                            </div>
+                            <p class="help has-text-white-ter">Le code à 6 chiffres envoyé à votre adresse e-mail.</p>
+                        </div>
+                        <input type='hidden' name='action' value='verifierCode'>
+                        <input type='hidden' name='controleur' value='utilisateur'>
+                        <div class="buttons is-centered">
+                            <button class="button has-background-black is-size-4">
+                                <span class="icon is-left"><ion-icon name="checkmark-circle"></ion-icon></span>
+                                <span>Activer mon compte</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

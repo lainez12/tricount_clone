@@ -1,0 +1,35 @@
+{# src/vue/pages/utilisateur/formulaireDemandeReinitialisationMdp.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block page_title %}{{ pagetitle }}{% endblock %}
+
+{% block page_content %}
+    <div class="hero-body pt-0 mt-0">
+        <div class="container">
+            <div class="columns is-centered">
+                <div class="column is-6 box has-background-black-ter">
+                    <p class="is-size-2 has-text-centered has-text-white-ter">Réinitialisation du mot de passe</p>
+                    <form action="{{ route('demanderReinitialisationCompte') }}" method="post"> {# Nouvelle action #}
+                        <div class="field">
+                            <label class="label is-size-4" for="email">Email du compte</label>
+                            <div class="control has-icons-left">
+                                <input id="email" name="email" class="input is-large" type="email"
+                                       placeholder="votre.email@exemple.com" required>
+                                <span class="icon is-left"><ion-icon name="mail"></ion-icon></span>
+                            </div>
+                            <p class="help has-text-white-ter">Saisissez l'adresse e-mail associée à votre compte. Un lien de réinitialisation vous sera envoyé.</p>
+                        </div>
+                        <input type='hidden' name='action' value='demanderReinitialisationCompte'> {# Nouvelle action #}
+                        <input type='hidden' name='controleur' value='utilisateur'>
+                        <div class="buttons is-centered">
+                            <button class="button has-background-black is-size-4">
+                                <span class="icon is-left"><ion-icon name="send"></ion-icon></span>
+                                <span>Envoyer le lien de réinitialisation</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

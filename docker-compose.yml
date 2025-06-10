@@ -1,14 +1,10 @@
-version: '3.8'
-
 services:
   apache:
     build:
-      context: ./docker/apache
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./docker/apache/Dockerfile
     ports:
       - "8888:80"
-    volumes:
-      - .:/var/www/html
     depends_on:
       - mysql
 
